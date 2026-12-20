@@ -73,17 +73,17 @@
             toolStrip1.Items.AddRange(new ToolStripItem[] { btnOpenPdf });
             toolStrip1.Location = new Point(0, 0);
             toolStrip1.Name = "toolStrip1";
-            toolStrip1.Size = new Size(531, 28);
+            toolStrip1.Size = new Size(531, 39);
             toolStrip1.TabIndex = 2;
             toolStrip1.Text = "toolStrip1";
             // 
             // btnOpenPdf
             // 
-            btnOpenPdf.DisplayStyle = ToolStripItemDisplayStyle.Text;
             btnOpenPdf.Image = (Image)resources.GetObject("btnOpenPdf.Image");
+            btnOpenPdf.ImageScaling = ToolStripItemImageScaling.None;
             btnOpenPdf.ImageTransparentColor = Color.Magenta;
             btnOpenPdf.Name = "btnOpenPdf";
-            btnOpenPdf.Size = new Size(80, 25);
+            btnOpenPdf.Size = new Size(112, 36);
             btnOpenPdf.Text = "PDFを開く";
             btnOpenPdf.Click += btnOpenPdf_Click;
             // 
@@ -94,7 +94,7 @@
             panel5.Controls.Add(thumbnailSizeSet);
             panel5.Controls.Add(label3);
             panel5.Dock = DockStyle.Top;
-            panel5.Location = new Point(0, 28);
+            panel5.Location = new Point(0, 39);
             panel5.Name = "panel5";
             panel5.Size = new Size(531, 39);
             panel5.TabIndex = 13;

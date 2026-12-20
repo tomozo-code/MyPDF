@@ -2826,10 +2826,10 @@ namespace MyPDF
             }
 
             // --- ツリー線描画 ----------------
-            // 線色(選択状態は白、未選択はデープピンク)
+            // 線色(選択、未選択共にデープピンク)
             DrawingColor lineColor =
                 isSelected
-                ? DrawingColor.White
+                ? DrawingColor.DeepPink
                 : DrawingColor.DeepPink;
 
             // 線を描くための Pen 作成
@@ -2980,7 +2980,13 @@ namespace MyPDF
             //DrawingColor foreColor = (e.State & TreeNodeStates.Selected) != 0 ? SystemColors.HighlightText : e.Node.ForeColor;
 
             // ノードフォント
-            Font nodeFont = e.Node.NodeFont ?? treeView1.Font;
+            Font baseFont = e.Node.NodeFont ?? treeView1.Font;
+
+            // 選択中なら太字、それ以外は通常
+            FontStyle fontStyle = isSelected
+                ? baseFont.Style | FontStyle.Bold
+                : baseFont.Style;
+
 
             int textX = e.Bounds.X + 20;
 
@@ -2994,6 +3000,23 @@ namespace MyPDF
                 treeView1.ItemHeight
             );
 
+            // 描画用フォントを作成
+            using (Font nodeFont = new Font(baseFont, fontStyle))
+            {
+                // 文字描画
+                TextRenderer.DrawText(
+                    g, // 描画先の Graphics オブジェクト
+                    e.Node.Text, // 描画する文字列
+                    nodeFont, // フォント
+                    textRect, // フォルダー名を書く範囲
+                    foreColor, // 色
+                    TextFormatFlags.VerticalCenter | // 縦方向中央揃え
+                    TextFormatFlags.Left | // 左寄せ
+                    TextFormatFlags.NoPrefix // &を特殊記号として扱わない
+                );
+            }
+
+            /*
             // 文字描画
             TextRenderer.DrawText(
                 g, // 描画先の Graphics オブジェクト
@@ -3006,6 +3029,7 @@ namespace MyPDF
                 TextFormatFlags.NoPrefix | // &を特殊記号として扱わない
                 TextFormatFlags.EndEllipsis // 文字が長すぎる場合に ... を付ける(機能してない？)
             );
+            */
 
 
             // --- ドラッグ中描画処理 ---------------

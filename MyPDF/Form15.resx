@@ -126,11 +126,12 @@
   <assembly alias="System.Drawing" name="System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a" />
   <data name="btnOpenPdf.Image" type="System.Drawing.Bitmap, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
     <value>
-        iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8
-        YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAACNSURBVDhPY/j27dt/SjADiHByciILoxjw4f1HkjDJBjy/
-        dfL/iW5TME2WASe6Tf4fqpUCG0KWARAXmBB2waSzr/4vuPQawwB0jNWArH0v/ksvfATGhAzBMABZMzGG
-        oBig07ASQzM2Q0Ds1hMvMQ1A14SOQRpBGMYHuZYkA7BhkKspMgCEqWcAJZiBUgAABzX8nOIkzeMAAAAA
-        SUVORK5CYII=
+        iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8
+        YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAADtSURBVFhH7ZaxDcIwEEVdUjICJSWjMAIj0DECY1BSMgpl
+        xqCkBH0ph47PJbYvh+TCT/oS4U7nF0eOklKn0yC3lNK9IH/hVZlQNmrwJRMtcajIjhfVoFh6Z1rWE5Ma
+        AbBEYs3DQK1AOM0K8PZF5osmBXB0+L+lPMd5Axcsgcd4jbMfhayx54IlINfmsXGwMtb4wAKzzU7OczNZ
+        QJrxzKKQ+VcuABaQ3xCJQmbiLfrDlEAU+tVtogW2uWYH2HbMm3ykWiDb7EBmn7ggaIFss4Psjuptl/CH
+        iDeyo7MCgAWiYx4/pvSjtDZHXqjTaYI3nTz7oQ06g6IAAAAASUVORK5CYII=
 </value>
   </data>
   <data name="$this.Icon" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
