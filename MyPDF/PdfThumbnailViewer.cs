@@ -7,6 +7,7 @@ using System.Drawing.Drawing2D;
 using System.Text;
 using System.Windows.Forms;
 using static iText.StyledXmlParser.Jsoup.Select.Evaluator;
+using static MyPDF.PdfPageDragData;
 using FormTimer = System.Windows.Forms.Timer;
 
 // ==============================
@@ -32,6 +33,53 @@ namespace MyPDF
         // PDFを開いた時点では要素数0（Array.Empty）で初期化
         private SizeF[] _pageSizeCache = Array.Empty<SizeF>();
 
+        // サムネイルサイズ設定
+        // 現在のサムネイルサイズ（初期値160px）
+        private int _thumbnailSize = 160;
+
+        // サムネイルの表示幅・高さ
+        private int ThumbWidth => _thumbnailSize;
+        private int ThumbHeight => _thumbnailSize;
+
+        // サムネイル間の余白
+        private const int Spacing = 20;
+
+        // ページ番号の表示領域
+        private const int BottomTextHeight = 20;
+
+        // 1個のサムネイルが占有する領域
+        private int ItemBlockWidth => ThumbWidth + Spacing;
+
+        private int ItemBlockHeight =>
+            ThumbHeight + Spacing + BottomTextHeight;
+
+        // 外部（Form1など）からサイズを変更するプロパティ
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public int ThumbnailSize
+        {
+            get => _thumbnailSize;
+
+            set
+            {
+                // 許容範囲(64～512)
+                int newSize = Math.Max(64, Math.Min(512, value));
+
+                if (_thumbnailSize == newSize)
+                    return;
+
+                _thumbnailSize = newSize;
+
+                // スクロール範囲を再計算
+                UpdateScrollRange();
+
+                // 再描画
+                Invalidate();
+            }
+        }
+
+
+        /*
         // サムネイル用紙を描画(160x160)
         private const int ThumbWidth = 160;
         private const int ThumbHeight = 160;
@@ -42,6 +90,18 @@ namespace MyPDF
         private const int ItemBlockWidth = ThumbWidth + Spacing;
         // サムネイル1個が占有する「実質的な縦幅総サイズ」(160 + 20 + 20)
         private const int ItemBlockHeight = ThumbHeight + Spacing + BottomTextHeight;
+        */
+
+        // Form15からのドラッグデータを使用するか
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public bool UsePageDragData { get; set; } = false;
+
+        // 置換ドロップかどうか
+        private bool _dropIsReplace = false;
+
+        private bool _dropIsHorizontal = false;
+
         // 現在画面がどれくらい下にスクロールされているか(ピクセル単位の移動量)
         private int _scrollY = 0;
         // 画面の右端に配置する、Windows標準の「垂直スクロールバー」
@@ -85,6 +145,9 @@ namespace MyPDF
         // ページがドラッグ＆ドロップで並び替えられたことをForm1に通知するイベント(移動：ページ入れ替え)
         // 引数: (移動元の0始まりインデックス, 移動先の0始まりインデックス)
         public event EventHandler<(int targetIdx, bool before)>? PageMoved;
+
+        public event EventHandler<PdfPagesDroppedEventArgs>? ExternalPagesDropped;
+
         // ドラッグ開始時のインデックス(移動：ページ入れ替え)
         private int _draggedIndex = -1;
 
@@ -437,34 +500,51 @@ namespace MyPDF
                 TextRenderer.DrawText(g, pageText, _textFont, new Point(textX, textY), Color.Black);
             }
 
-            // ドラッグ＆ドロップ用の挿入インジケータ（縦線）を描画
+            // ============================================================
+            // ドラッグ＆ドロップ用の挿入インジケータ
+            // ============================================================
             if (_dropTargetIndex != -1)
             {
                 int row = _dropTargetIndex / cols;
                 int col = _dropTargetIndex % cols;
 
-                // 既存の座標計算と完全に同じロジックでターゲットの位置を特定
                 int itemLeftX = startX + col * ItemBlockWidth;
                 int itemTopY = Spacing + row * ItemBlockHeight - _scrollY;
 
-                // 線のX座標を決定（前ならブロックの左端、後ならブロックの右端）
-                // 選択座布団のサイズ（itemLeftX - 6 から +12）に綺麗に重なるように調整しています
-                int lineX = _dropIsBefore ? (itemLeftX - 6) : (itemLeftX + ThumbWidth + 6);
-
-                // 線の上下Y座標（座布団の高さとページ番号の隙間に合わせる）
-                int topY = itemTopY - 6;
-                int bottomY = itemTopY + ThumbHeight + 6;
-
-                // 太さ3ピクセルのRoyalBlue（好みに合わせてColor.Orange等でもOK）で線を描画
-                //using (Pen insertPen = new Pen(Color.RoyalBlue, 3))
                 using (Pen insertPen = new Pen(Color.Red, 3))
                 {
-                    // メインの縦線
-                    g.DrawLine(insertPen, lineX, topY, lineX, bottomY);
+                    if (_dropIsHorizontal)
+                    {
+                        // 横方向の挿入ガイド
+                        int lineY = _dropIsBefore
+                            ? itemTopY - 6
+                            : itemTopY + ThumbHeight + 6;
 
-                    // 視認性を劇的に上げるため、上下に小さな「丁字（ピン）」の横線をトッピング
-                    g.DrawLine(insertPen, lineX - 4, topY, lineX + 4, topY);
-                    g.DrawLine(insertPen, lineX - 4, bottomY, lineX + 4, bottomY);
+                        int leftX = itemLeftX - 6;
+                        int rightX = itemLeftX + ThumbWidth + 6;
+
+                        g.DrawLine(insertPen, leftX, lineY, rightX, lineY);
+
+                        // 左右の目印
+                        g.DrawLine(insertPen, leftX, lineY - 4, leftX, lineY + 4);
+                        g.DrawLine(insertPen, rightX, lineY - 4, rightX, lineY + 4);
+                    }
+                    else
+                    {
+                        // 縦方向の挿入ガイド
+                        int lineX = _dropIsBefore
+                            ? itemLeftX - 6
+                            : itemLeftX + ThumbWidth + 6;
+
+                        int topY = itemTopY - 6;
+                        int bottomY = itemTopY + ThumbHeight + 6;
+
+                        g.DrawLine(insertPen, lineX, topY, lineX, bottomY);
+
+                        // 上下の目印
+                        g.DrawLine(insertPen, lineX - 4, topY, lineX + 4, topY);
+                        g.DrawLine(insertPen, lineX - 4, bottomY, lineX + 4, bottomY);
+                    }
                 }
             }
 
@@ -522,6 +602,115 @@ namespace MyPDF
             return -1;
         }
 
+
+        // ==============================
+        // 実際に描画されているPDF用紙の範囲を判定
+        // ==============================
+        private bool IsThumbnailImageArea(Point mouseLocation, int index)
+        {
+            if (!TryGetPageImageRectangle(index, out Rectangle pageRect))
+                return false;
+
+            return pageRect.Contains(mouseLocation);
+        }
+
+        /*
+        private bool IsThumbnailImageArea(Point mouseLocation, int index)
+        {
+            if (_pdfDocument == null ||
+                index < 0 ||
+                index >= PageCount)
+                return false;
+
+            int cols = GetColumnCount();
+
+            int col = index % cols;
+            int row = index / cols;
+
+            float displayWidth = this.Width -
+                (_vScrollBar.Enabled ? _vScrollBar.Width : 0);
+
+            int startX = (int)(
+                (displayWidth - (cols * ItemBlockWidth - Spacing)) / 2);
+
+            int itemLeftX = startX + col * ItemBlockWidth;
+            int itemTopY = Spacing + row * ItemBlockHeight - _scrollY;
+
+            // ページの実寸を取得
+            SizeF realSize = _pageSizeCache[index];
+
+            if (realSize == SizeF.Empty)
+                return false;
+
+            float scaleX = (float)ThumbWidth / realSize.Width;
+            float scaleY = (float)ThumbHeight / realSize.Height;
+
+            float finalScale = Math.Min(scaleX, scaleY);
+
+            float currentThumbWidth = realSize.Width * finalScale;
+            float currentThumbHeight = realSize.Height * finalScale;
+
+            if (currentThumbWidth > ThumbWidth ||
+                currentThumbHeight > ThumbHeight)
+            {
+                float overRatio = Math.Min(
+                    (float)ThumbWidth / currentThumbWidth,
+                    (float)ThumbHeight / currentThumbHeight);
+
+                currentThumbWidth *= overRatio;
+                currentThumbHeight *= overRatio;
+            }
+
+            int imgX = itemLeftX +
+                (ThumbWidth - (int)currentThumbWidth) / 2;
+
+            int imgY = itemTopY +
+                (ThumbHeight - (int)currentThumbHeight) / 2;
+
+            Rectangle thumbRect = new Rectangle(
+                imgX,
+                imgY,
+                (int)currentThumbWidth,
+                (int)currentThumbHeight);
+
+            return thumbRect.Contains(mouseLocation);
+        }
+        */
+
+        /*
+        // ==============================
+// サムネイル画像そのものの上にあるか判定
+// ==============================
+private bool IsThumbnailImageArea(Point mouseLocation, int index)
+{
+    if (index < 0 || index >= PageCount)
+        return false;
+
+    int cols = GetColumnCount();
+
+    int col = index % cols;
+    int row = index / cols;
+
+    int displayWidth = this.Width -
+        (_vScrollBar.Enabled ? _vScrollBar.Width : 0);
+
+    int startX = (int)(
+        (displayWidth - (cols * ItemBlockWidth - Spacing)) / 2);
+
+    int itemLeftX = startX + col * ItemBlockWidth;
+    int itemTopY = Spacing + row * ItemBlockHeight - _scrollY;
+
+    Rectangle thumbnailArea = new Rectangle(
+        itemLeftX,
+        itemTopY,
+        ThumbWidth,
+        ThumbHeight);
+
+    return thumbnailArea.Contains(mouseLocation);
+}
+
+*/
+
         // ==============================
         // 画面上でマウスカーソルが「動いた」時のイベント
         // ==============================
@@ -529,40 +718,81 @@ namespace MyPDF
         {
             if (_pdfDocument == null) return;
 
-            // // 中ボタンドラッグスクロールモード中かどうかを判定
+            // 中ボタンドラッグスクロール
             if (_isMiddleDragging)
             {
-                // 中ボタンクリック位置から、現在のマウスのY座標が上下に「何ピクセル離れたか（距離）」を計算
                 int deltaY = e.Y - _middleStartPos.Y;
-                // 離れた距離が10pxを超えていれば、距離に応じた移動スピード（deltaY / 5）を速度にセット
                 _scrollVelocity = Math.Abs(deltaY) > 10 ? deltaY / 5 : 0;
                 return;
             }
 
-            // 左ボタンが押されている、かつ有効なサムネイルの上から始まっている場合
+            // 左ボタンでサムネイルをドラッグ
             if (e.Button == MouseButtons.Left && _draggedIndex != -1)
             {
-                // Windows標準の「これ以上動いたらドラッグとみなす」距離（通常4ピクセル程度）を超えたかチェック
+                // Windows標準のドラッグ開始距離を超えたか確認
                 if (Math.Abs(e.X - _mouseDownPos.X) >= SystemInformation.DragSize.Width ||
                     Math.Abs(e.Y - _mouseDownPos.Y) >= SystemInformation.DragSize.Height)
                 {
-                    // ドラッグ操作を正式に開始！（複数選択の状態が Form1.GetSelectedPagesText() で維持されます）
-                    this.DoDragDrop(_draggedIndex, DragDropEffects.Move);
+                    // ==========================================
+                    // Form15：選択ページをまとめてドラッグ
+                    // ==========================================
+                    if (UsePageDragData)
+                    {
+                        List<int> pageIndices;
 
-                    // ドラッグが終わるまでここにブロッキングされるので、終わったらリセット
+                        if (_selectedIndices.Contains(_draggedIndex))
+                        {
+                            pageIndices = new List<int>(_selectedIndices);
+                        }
+                        else
+                        {
+                            pageIndices = new List<int> { _draggedIndex };
+                        }
+
+                        pageIndices.Sort();
+
+                        // 選択ページが連続しているか確認
+                        bool continuous = true;
+
+                        for (int i = 1; i < pageIndices.Count; i++)
+                        {
+                            if (pageIndices[i] != pageIndices[i - 1] + 1)
+                            {
+                                continuous = false;
+                                break;
+                            }
+                        }
+
+                        if (!continuous)
+                        {
+                            _draggedIndex = -1;
+                            return;
+                        }
+
+                        PdfPageDragData pageDragData =
+                            new PdfPageDragData(this, pageIndices);
+
+                        this.DoDragDrop(pageDragData, DragDropEffects.Move);
+                    }
+                    // ==========================================
+                    // Form1：従来のint型ドラッグ
+                    // ==========================================
+                    else
+                    {
+                        this.DoDragDrop(_draggedIndex, DragDropEffects.Move);
+                    }
+
                     _draggedIndex = -1;
                     return;
                 }
             }
 
-                // 通常移動時は、マウスの現在地を先ほどの HitTest 関数に放り込み、どのページの上にマウスがいるかを調べる
-                int newHover = HitTest(e.Location);
-            // 前回マウスが乗っていたページから、新しく別のページへと移動した場合（変更があったとき）のみ、中に入る
+            // 通常のマウス移動時のホバー判定
+            int newHover = HitTest(e.Location);
+
             if (newHover != _hoveredIndex)
             {
-                // 最新のマウスホバー対象のページ番号を上書き記憶
                 _hoveredIndex = newHover;
-                // ホバーのグレー枠（座布団）を古いページから消して新しいページに描き直すため、画面の更新を要求
                 Invalidate();
             }
         }
@@ -959,92 +1189,92 @@ namespace MyPDF
         // ==============================
         private void PdfThumbnailViewer_DragOver(object? sender, DragEventArgs e)
         {
-            if (e.Data != null && e.Data.GetDataPresent(typeof(int)))
-            {
-                e.Effect = DragDropEffects.Move;
+            // ドラッグデータの存在確認(なければ戻る)
+            if (e.Data == null)
+                return;
 
-                // マウス位置の座標を取得
-                Point clientPoint = this.PointToClient(new Point(e.X, e.Y));
+            // 内部ドラッグと外部ドラッグの判定
+            // isInternalDrag：同じビューアー内のページ移動
+            bool isInternalDrag = e.Data.GetDataPresent(typeof(int));
+            // isExternalDrag：Form15など別ビューアーからのページ移動
+            bool isExternalDrag = e.Data.GetDataPresent(typeof(PdfPageDragData));
 
-                // ドラッグ中の自動スクロール処理
-                // スクロールバーが有効なときだけ処理
-                if (_vScrollBar.Enabled) 
-                {
-                    // 画面の上端・下端から「何ピクセル以内」に入ったらスクロールさせるか
-                    int scrollZone = 100;
-                    // 1回のリロードで進むスクロール量（ピクセル）
-                    int scrollSpeed = 30; 
-
-                    // 【上端付近にいる場合】上にスクロール
-                    if (clientPoint.Y < scrollZone)
-                    {
-                        int newScrollY = Math.Max(0, _scrollY - scrollSpeed);
-                        if (newScrollY != _scrollY)
-                        {
-                            _scrollY = newScrollY;
-                            // スクロールバーの位置も同期
-                            _vScrollBar.Value = _scrollY;
-                            // 画面再描画
-                            this.Invalidate(); 
-                        }
-                    }
-                    // 【下端付近にいる場合】下にスクロール
-                    else if (clientPoint.Y > this.Height - scrollZone)
-                    {
-                        int newScrollY = Math.Min(_vScrollBar.Maximum - _vScrollBar.LargeChange + 1, _scrollY + scrollSpeed);
-                        if (newScrollY != _scrollY)
-                        {
-                            _scrollY = newScrollY;
-                            _vScrollBar.Value = _scrollY;
-                            this.Invalidate();
-                        }
-                    }
-                }
-
-                int hoverIdx = HitTest(clientPoint);
-
-                if (hoverIdx != -1)
-                {
-                    // カラム数（横並び数）を取得
-                    int cols = GetColumnCount();
-                    int col = hoverIdx % cols;
-                    int row = hoverIdx / cols;
-
-                    // 有効クリックエリアの計算と同じロジックで、そのサムネイルの正確な中心座標を割り出す
-                    int displayWidth = this.Width - (_vScrollBar.Enabled ? _vScrollBar.Width : 0);
-                    int startX = (int)(displayWidth - (cols * ItemBlockWidth - Spacing)) / 2;
-                    int itemLeftX = startX + col * ItemBlockWidth;
-                    int itemTopY = Spacing + row * ItemBlockHeight - _scrollY;
-
-                    // サムネイルの中心X座標（複数列グリッド配置を想定）
-                    int itemCenterX = itemLeftX + ThumbWidth / 2;
-
-                    // マウスがサムネイルの中心より「左」にあれば「前」、「右」にあれば「後」
-                    bool isBefore = clientPoint.X < itemCenterX;
-
-                    // 値が変わったときだけ画面を更新（チラつき防止）
-                    if (_dropTargetIndex != hoverIdx || _dropIsBefore != isBefore)
-                    {
-                        _dropTargetIndex = hoverIdx;
-                        _dropIsBefore = isBefore;
-                        this.Invalidate(); // OnPaintを強制的に走らせて線を描画
-                    }
-                }
-                else
-                {
-                    // サムネイルの無い虚無の空間にいる場合
-                    if (_dropTargetIndex != -1)
-                    {
-                        _dropTargetIndex = -1;
-                        this.Invalidate();
-                    }
-                }
-            }
-            else
+            // どちらの形式にも該当しない場合は、ドロップを禁止
+            if (!isInternalDrag && !isExternalDrag)
             {
                 e.Effect = DragDropEffects.None;
+                return;
             }
 
+            // ドロップ可能であることを通知
+            e.Effect = DragDropEffects.Move;
+
+            // マウス座標をコントロール内の座標に変換
+            Point clientPoint = this.PointToClient(new Point(e.X, e.Y));
+
+            // 自動スクロール
+            // scrollZone：上下端から何ピクセルを自動スクロール領域とするか
+            // つまり、上下100ピクセルの範囲を自動スクロール領域
+            int scrollZone = 100;
+            // scrollSpeed：1回の処理で何ピクセル移動するか
+            int scrollSpeed = 30;
+
+            // 上端に近づいた場合
+            if (clientPoint.Y < scrollZone && _scrollY > 0)
+            {
+                // マウスが上端100ピクセル以内にあり、まだ上方向にスクロールできる場合に実行
+                _scrollY = Math.Max(0, _scrollY - scrollSpeed);
+                _vScrollBar.Value = _scrollY;
+                this.Invalidate();
+            }
+            // 下端に近づいた場合
+            else if (clientPoint.Y > this.Height - scrollZone && _scrollY < _vScrollBar.Maximum - _vScrollBar.LargeChange + 1)
+            {
+                // マウスが下端100ピクセル以内にあり、まだ下方向にスクロールできる場合に実行
+                _scrollY = Math.Min(_vScrollBar.Maximum - _vScrollBar.LargeChange + 1, _scrollY + scrollSpeed);
+
+                _vScrollBar.Value = _scrollY;
+                this.Invalidate();
+            }
+
+
+            // ドロップ位置を判定
+            // targetIndex：対象ページ番号
+            // before：対象ページの前か後ろか
+            // isReplace：置換か挿入か
+            // isHorizontal：表示する線が横線か縦線か
+            // ページ番号は0始まり
+            if (TryGetDropTarget(clientPoint, out int targetIndex, out bool before, out bool isReplace, out bool isHorizontal))
+            {
+                // ドロップ位置が変更されたか確認
+                // どれか1つでも違っていれば、ドロップ位置が変わったと判断
+                bool changed =
+                    _dropTargetIndex != targetIndex ||
+                    _dropIsBefore != before ||
+                    _dropIsReplace != isReplace ||
+                    _dropIsHorizontal != isHorizontal;
+
+                _dropTargetIndex = targetIndex;
+                _dropIsBefore = before;
+                _dropIsReplace = isReplace;
+                _dropIsHorizontal = isHorizontal;
+
+                // 今回の判定結果をフィールドに保存
+                if (changed)
+                    this.Invalidate();
+            }
+            // ドロップ位置が判定できなかった場合
+            else
+            {
+                // 有効なドロップ位置から外れた場合は、以前の判定情報をクリアして挿入線を消す
+                if (_dropTargetIndex != -1)
+                {
+                    _dropTargetIndex = -1;
+                    _dropIsReplace = false;
+                    _dropIsHorizontal = false;
+                    this.Invalidate();
+                }
+            }
         }
 
         // ==============================
@@ -1053,16 +1283,61 @@ namespace MyPDF
         // ==============================
         private void PdfThumbnailViewer_DragDrop(object? sender, DragEventArgs e)
         {
-            if (e.Data == null || !e.Data.GetDataPresent(typeof(int))) return;
-            
-            if (_dropTargetIndex != -1)
+            // ドラッグデータの確認
+            // ドラッグデータがなければ終了
+            if (e.Data == null)
+                return;
+
+            // PdfPageDragData形式のドラッグ
+            if (e.Data.GetDataPresent(typeof(PdfPageDragData)))
             {
-                // DragOverで計算済みのターゲットと前後フラグをそのままイベントでForm1へ通知
-                PageMoved?.Invoke(this, (_dropTargetIndex, _dropIsBefore));
+                // 実際のドラッグデータを取得
+                // as は、指定した型に変換できる場合は変換し、できなければ null を返す
+                var dragData =
+                    e.Data.GetData(typeof(PdfPageDragData))
+                    as PdfPageDragData;
+
+                // ドラッグデータが正常に取得できた ドロップ位置が正しく判定されている
+                if (dragData != null && _dropTargetIndex != -1)
+                {
+                    // ドラッグ元のビューアーと現在のビューアーが同じかどうかを確認
+                    if (dragData.SourceViewer == this)
+                    {
+                        // 同じビューアー内のページ移動
+                        PageMoved?.Invoke(
+                            this,
+                            (_dropTargetIndex, _dropIsBefore));
+                    }
+                    else
+                    {
+                        // Form15など別ビューアーからのドロップ
+                        ExternalPagesDropped?.Invoke(
+                            this,
+                            new PdfPagesDroppedEventArgs(
+                                dragData,
+                                _dropTargetIndex,
+                                _dropIsBefore,
+                                _dropIsReplace));
+                    }
+                }
+            }
+            // 従来のint形式のドラッグにも対応
+            else if (e.Data.GetDataPresent(typeof(int)))
+            {
+                if (_dropTargetIndex != -1)
+                {
+                    // 従来形式では、同一ビューアー内のページ移動イベントを発生させる
+                    PageMoved?.Invoke(
+                        this,
+                        (_dropTargetIndex, _dropIsBefore));
+                }
             }
 
-            // ドロップが終わったのでターゲット情報をリセットして再描画
+            // ドロップ終了
             _dropTargetIndex = -1;
+            _dropIsReplace = false;
+            _dropIsHorizontal = false;
+
             this.Invalidate();
 
         }
@@ -1074,7 +1349,275 @@ namespace MyPDF
         {
             // コントロール外に出たらターゲットをクリアして線を消す
             _dropTargetIndex = -1;
+            _dropIsReplace = false;
             this.Invalidate();
+        }
+
+        // ============================================================
+        // PDF用紙の実際の描画範囲を取得
+        // Paint() と同じ計算方法でサムネイルの矩形を求める
+        // index：対象ページ番号（0始まり）
+        // pageRect：PDF用紙の描画範囲
+        // ============================================================
+        private bool TryGetPageImageRectangle(int index, out Rectangle pageRect)
+        {
+            // 初期化とページ番号の確認
+            pageRect = Rectangle.Empty;
+
+            // 出力する矩形を空の状態にする
+            // PDFが開かれていない場合や、ページ番号が範囲外なら終了する
+            if (_pdfDocument == null || index < 0 || index >= PageCount)
+            {
+                return false;
+            }
+
+            // サムネイルの列数を取得
+            int cols = GetColumnCount();
+
+            // 対象ページの行・列を計算
+            // % は余りを求める演算子、/ は整数除算
+            int col = index % cols;
+            int row = index / cols;
+
+            // 表示領域の幅を取得
+            float displayWidth = this.Width - (_vScrollBar.Enabled ? _vScrollBar.Width : 0);
+
+            // サムネイル一覧の開始位置を計算
+            // サムネイル一覧全体を左右中央に配置するための開始X座標を求める
+            int startX = (int)((displayWidth - (cols * ItemBlockWidth - Spacing)) / 2);
+
+            // 対象サムネイルの左上位置を計算
+            int itemLeftX = startX + col * ItemBlockWidth;
+            int itemTopY = Spacing + row * ItemBlockHeight - _scrollY;
+
+            // PDF本来のページサイズを取得
+            SizeF realSize = _pageSizeCache[index];
+
+            // ページサイズがキャッシュされていない場合は、PDFiumから取得
+            if (realSize == SizeF.Empty)
+            {
+                try
+                {
+                    // 取得したサイズをキャッシュに保存
+                    realSize = _pdfDocument?.PageSizes[index];
+                    _pageSizeCache[index] = realSize;
+                }
+                catch
+                {
+                    // 取得時に例外が発生した場合
+                    // A4縦相当のサイズを仮設定
+                    realSize = new SizeF(595, 842);
+                    _pageSizeCache[index] = realSize;
+                }
+            }
+
+            // 不正なページサイズを確認
+            if (realSize.Width <= 0 || realSize.Height <= 0)
+                return false;
+
+            // サムネイル枠内に収まる倍率
+            float scaleX = (float)ThumbWidth / realSize.Width;
+            float scaleY = (float)ThumbHeight / realSize.Height;
+
+            // 横方向と縦方向、それぞれの最大倍率を計算
+            float finalScale = Math.Min(scaleX, scaleY);
+
+            // 実際の描画サイズを計算
+            float currentThumbWidth = realSize.Width * finalScale;
+            float currentThumbHeight = realSize.Height * finalScale;
+
+            // 念のためサイズを制限
+            // 丸め誤差などで枠を超えていないか確認
+            if (currentThumbWidth > ThumbWidth || currentThumbHeight > ThumbHeight)
+            {
+                // 超えている場合は、追加で倍率を調整
+                float overRatio = Math.Min(
+                    (float)ThumbWidth / currentThumbWidth,
+                    (float)ThumbHeight / currentThumbHeight);
+
+                currentThumbWidth *= overRatio;
+                currentThumbHeight *= overRatio;
+            }
+
+            // PDF用紙をサムネイル枠の中央に配置
+            int imgX = itemLeftX + (ThumbWidth - (int)currentThumbWidth) / 2;
+            int imgY = itemTopY + (ThumbHeight - (int)currentThumbHeight) / 2;
+
+            // 描画範囲を作成して返す
+            pageRect = new Rectangle(
+                imgX,
+                imgY,
+                (int)currentThumbWidth,
+                (int)currentThumbHeight);
+
+            return true;
+        }
+
+
+        // ============================================================
+        // ドロップ位置の判定
+        //
+        // PDF用紙の上       → 置換
+        // PDF用紙の左右余白 → 挿入（縦線）
+        // PDF用紙の上下余白 → 挿入（横線）
+        // ページ間の隙間    → 左右のページ境界で判定
+        // 行と行の間        → 次の行の先頭に挿入
+        // ============================================================
+        private bool TryGetDropTarget(Point mouseLocation, out int targetIndex, out bool before, out bool isReplace, out bool isHorizontal)
+        {
+            targetIndex = -1;
+            before = true;
+            isReplace = false;
+            isHorizontal = false;
+
+            if (_pdfDocument == null || PageCount <= 0)
+                return false;
+
+            int cols = GetColumnCount();
+
+            float displayWidth = this.Width - (_vScrollBar.Enabled ? _vScrollBar.Width : 0);
+
+            int startX = (int)((displayWidth - (cols * ItemBlockWidth - Spacing)) / 2);
+
+            // スクロール量を加味したコンテンツ座標
+            int contentY = mouseLocation.Y + _scrollY;
+
+            int rowCount = (PageCount + cols - 1) / cols;
+
+            // ① PDF用紙そのものの上なら置換
+            for (int i = 0; i < PageCount; i++)
+            {
+                if (!TryGetPageImageRectangle(i, out Rectangle pageRect))
+                    continue;
+
+                if (pageRect.Contains(mouseLocation))
+                {
+                    targetIndex = i;
+                    before = true;
+                    isReplace = true;
+                    isHorizontal = false;
+                    return true;
+                }
+            }
+
+            // ② 行と行の間なら次の行の先頭に挿入
+            for (int r = 1; r < rowCount; r++)
+            {
+                int previousRowBottom = Spacing + (r - 1) * ItemBlockHeight + ThumbHeight + 6;
+
+                int nextRowTop =
+                    Spacing + r * ItemBlockHeight - 6;
+
+                if (contentY >= previousRowBottom && contentY <= nextRowTop)
+                {
+                    int nextRowFirstIndex = r * cols;
+
+                    if (nextRowFirstIndex < PageCount)
+                    {
+                        targetIndex = nextRowFirstIndex;
+                        before = true;
+                        isReplace = false;
+                        isHorizontal = true;
+                        return true;
+                    }
+                }
+            }
+
+            // ③ マウス位置から最も近いページを探す
+            int nearestIndex = -1;
+            double nearestDistance = double.MaxValue;
+
+            for (int i = 0; i < PageCount; i++)
+            {
+                int row = i / cols;
+                int col = i % cols;
+
+                int itemLeftX = startX + col * ItemBlockWidth;
+                int itemTopY = Spacing + row * ItemBlockHeight;
+
+                Rectangle itemRect = new Rectangle(
+                    itemLeftX - 6,
+                    itemTopY - 6,
+                    ThumbWidth + 12,
+                    ThumbHeight + 12);
+
+                double centerX = itemRect.Left + itemRect.Width / 2.0;
+                double centerY = itemRect.Top + itemRect.Height / 2.0;
+
+                double dx = mouseLocation.X - centerX;
+                double dy = contentY - centerY;
+
+                double distance = dx * dx + dy * dy;
+
+                if (distance < nearestDistance)
+                {
+                    nearestDistance = distance;
+                    nearestIndex = i;
+                }
+            }
+
+            if (nearestIndex < 0)
+                return false;
+
+            targetIndex = nearestIndex;
+
+            // ④ 用紙以外の位置なら挿入
+            if (!TryGetPageImageRectangle(nearestIndex, out Rectangle nearestPageRect))
+            {
+                return false;
+            }
+
+            // 用紙の各辺までの距離
+            int distanceLeft =
+                Math.Abs(mouseLocation.X - nearestPageRect.Left);
+
+            int distanceRight =
+                Math.Abs(mouseLocation.X - nearestPageRect.Right);
+
+            int distanceTop =
+                Math.Abs(mouseLocation.Y - nearestPageRect.Top);
+
+            int distanceBottom =
+                Math.Abs(mouseLocation.Y - nearestPageRect.Bottom);
+
+            int minHorizontalDistance =
+                Math.Min(distanceLeft, distanceRight);
+
+            int minVerticalDistance =
+                Math.Min(distanceTop, distanceBottom);
+
+            isReplace = false;
+
+            // 左右方向の方が近ければ縦線
+            if (minHorizontalDistance <= minVerticalDistance)
+            {
+                isHorizontal = false;
+
+                if (distanceLeft <= distanceRight)
+                {
+                    before = true;
+                }
+                else
+                {
+                    before = false;
+                }
+            }
+            else
+            {
+                // 上下方向の方が近ければ横線
+                isHorizontal = true;
+
+                if (distanceTop <= distanceBottom)
+                {
+                    before = true;
+                }
+                else
+                {
+                    before = false;
+                }
+            }
+
+            return true;
         }
 
     }

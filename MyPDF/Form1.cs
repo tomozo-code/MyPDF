@@ -22,7 +22,11 @@ using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics.Arm;
 using System.Text;
 using System.Xml.Linq;
+using System.Linq;
+using static iText.Svg.SvgConstants;
 using static MyPDF.PdfCustomViewer;
+using static MyPDF.PdfPageDragData;
+
 //using static System.Net.Mime.MediaTypeNames;
 using static System.Runtime.InteropServices.JavaScript.JSType;
 //using static System.Windows.Forms.VisualStyles.VisualStyleElement;
@@ -35,6 +39,7 @@ using PdfiTextReader = iText.Kernel.Pdf.PdfReader;
 using PdfiumDoc = PdfiumViewer.PdfDocument;
 using SysImage = System.Drawing.Image;
 using SysRectangle = System.Drawing.Rectangle;
+using System.Reflection.Metadata.Ecma335;
 
 // ==============================
 // ライブラリ：iText、PdfiumViewer.Core
@@ -85,6 +90,7 @@ using SysRectangle = System.Drawing.Rectangle;
 // PdfSettingsLoader.cs:PDFの設定情報を読み込む
 // SecuritySettings.cs:セキュリティ設定用(メタデータ)
 // RecentFileManager.cs:最近使ったファイル用
+// PdfPageDragData.cs:Form15とForm1の両方から参照できるようにドラッグデータを保持するためのクラス
 // ==============================
 
 namespace MyPDF
@@ -169,6 +175,11 @@ namespace MyPDF
         // サムネイル複数選択リスト
         private List<int> _savedSelectedIndices = new List<int>();
 
+
+        // 挿入・置換用Form15
+        private Form15? _form15;
+
+
         // PDF画像変換用
         public enum SaveConflictMode
         {
@@ -202,6 +213,9 @@ namespace MyPDF
         private TreeNode? lastNode = null;
 
 
+        // ============================================================
+        // コンストラクタ
+        // ============================================================
         public Form1()
         {
             InitializeComponent();
@@ -257,6 +271,17 @@ namespace MyPDF
             // しおり列選択 代わりに線なし
             treeView1.FullRowSelect = true;
             treeView1.ShowLines = false;
+
+            // サムネイルサイズの初期値
+            thumbnailSizeSet.Items.AddRange(new string[] { "64", "96", "128", "160", "192", "224", "256", "320", "384", "448", "512" });
+            thumbnailSizeSet.SelectedIndex = 3;
+            thumbnailSizeSet.Enabled = false;
+
+            tabControl1.Enabled = false;
+
+
+            pdfThumbnailViewer1.ExternalPagesDropped += PdfThumbnailViewer1_ExternalPagesDropped;
+
 
             // エラー表示用
             //Extxt.Visible = true;
@@ -336,10 +361,14 @@ namespace MyPDF
             PageMove2.ShortcutKeys = Keys.Shift | Keys.Control | Keys.M;
             // 挿入
             //PageInsert.ShortcutKeys = Keys.Shift | Keys.Control | Keys.I;
-            PageInsert2.ShortcutKeys = Keys.Shift | Keys.Control | Keys.I;
+            //PageInsert2.ShortcutKeys = Keys.Shift | Keys.Control | Keys.I;
             // 置換
             //ReplacementMenu.ShortcutKeys = Keys.Shift | Keys.Control | Keys.K;
-            ReplacementMenu2.ShortcutKeys = Keys.Shift | Keys.Control | Keys.K;
+            //ReplacementMenu2.ShortcutKeys = Keys.Shift | Keys.Control | Keys.K;
+
+            //挿入・置換
+            PageInsertReplacement2.ShortcutKeys = Keys.Shift | Keys.Control | Keys.I;
+
             // 指定して抽出
             //PageExtractSetting.ShortcutKeys = Keys.Shift | Keys.Control | Keys.X;
             //PageExtractSetting2.ShortcutKeys = Keys.Shift | Keys.Control | Keys.X;
@@ -630,6 +659,13 @@ namespace MyPDF
 
                 // 未保存フラグOFF
                 isDirty = false;
+
+                // しおりタブ、サムネイルタブをtrueに
+                tabControl1.Enabled = true;
+
+                // サムネイルサイズを変更可能に
+                thumbnailSizeSet.Enabled = true;
+
 
                 // 最近使ったファイルに登録
                 recentFileManager.Add(path);
@@ -1852,7 +1888,7 @@ namespace MyPDF
         private async Task<bool> ConfirmDiscard()
         //private bool ConfirmDiscard()
         {
-            // 未保存フラグがfalseなんでそのまま帰返す
+            // 未保存フラグがfalseなんでそのまま返す
             if (!isDirty) return true;
 
             // 未保存ありなので保存するか聞く
@@ -2009,13 +2045,18 @@ namespace MyPDF
             PageMove2.Enabled = false;
             PageMove3.Enabled = false;
             // 挿入
-            PageInsert.Enabled = false;
-            PageInsert2.Enabled = false;
-            PageInsert3.Enabled = false;
+            //PageInsert.Enabled = false;
+            //PageInsert2.Enabled = false;
+            //PageInsert3.Enabled = false;
             // 置換
-            ReplacementMenu.Enabled = false;
-            ReplacementMenu2.Enabled = false;
-            ReplacementMenu3.Enabled = false;
+            //ReplacementMenu.Enabled = false;
+            //ReplacementMenu2.Enabled = false;
+            //ReplacementMenu3.Enabled = false;
+
+            // 挿入・置換
+            PageInsertReplacement.Enabled = false;
+            PageInsertReplacement2.Enabled = false;
+
             // 抽出
             PageExtractSetting.Enabled = false;
             PageExtractSetting2.Enabled = false;
@@ -2087,6 +2128,7 @@ namespace MyPDF
             // 編集可能か？(true:可能、false:不可)
             if (!canEdit)
             {
+                // 編集不可(false)
                 // セキュリティありの場合
                 // ---- しおり編集メニュー ----------------------
                 // しおり編集
@@ -2136,13 +2178,18 @@ namespace MyPDF
                 PageMove2.Enabled = false;
                 PageMove3.Enabled = false;
                 // 挿入
-                PageInsert.Enabled = false;
-                PageInsert2.Enabled = false;
-                PageInsert3.Enabled = false;
+                //PageInsert.Enabled = false;
+                //PageInsert2.Enabled = false;
+                //PageInsert3.Enabled = false;
                 // 置換
-                ReplacementMenu.Enabled = false;
-                ReplacementMenu2.Enabled = false;
-                ReplacementMenu3.Enabled = false;
+                //ReplacementMenu.Enabled = false;
+                //ReplacementMenu2.Enabled = false;
+                //ReplacementMenu3.Enabled = false;
+
+                // 挿入・置換
+                PageInsertReplacement.Enabled = false;
+                PageInsertReplacement2.Enabled = false;
+
                 // 抽出
                 PageExtractSetting.Enabled = false;
                 PageExtractSetting2.Enabled = false;
@@ -2232,13 +2279,18 @@ namespace MyPDF
                 PageMove2.Enabled = !isTab1;
                 PageMove3.Enabled = !isTab1;
                 // 挿入
-                PageInsert.Enabled = !isTab1;
-                PageInsert2.Enabled = !isTab1;
-                PageInsert3.Enabled = !isTab1;
+                //PageInsert.Enabled = !isTab1;
+                //PageInsert2.Enabled = !isTab1;
+                //PageInsert3.Enabled = !isTab1;
                 // 置換
-                ReplacementMenu.Enabled = !isTab1;
-                ReplacementMenu2.Enabled = !isTab1;
-                ReplacementMenu3.Enabled = !isTab1;
+                //ReplacementMenu.Enabled = !isTab1;
+                //ReplacementMenu2.Enabled = !isTab1;
+                //ReplacementMenu3.Enabled = !isTab1;
+
+                // 挿入・置換
+                PageInsertReplacement.Enabled = !isTab1;
+                PageInsertReplacement2.Enabled = !isTab1;
+
                 // 抽出
                 PageExtractSetting.Enabled = !isTab1;
                 PageExtractSetting2.Enabled = !isTab1;
@@ -3109,6 +3161,7 @@ namespace MyPDF
             }
             // 作業用ファイルを破棄(前回PDFの tempファイル削除)
             CleanupWorkingFile();
+
         }
 
         // ==============================
@@ -4342,6 +4395,51 @@ namespace MyPDF
             parentNodes.Remove(node);
         }
 
+
+
+        // ==============================
+        // しおりページ補正（共通処理）
+        // 元PDFのページ番号を新PDFのページ番号に変換
+        // ==============================
+        private void RemapBookmarksByPageMap(Dictionary<int, int> pageMap)
+        {
+            foreach (TreeNode node in treeView1.Nodes)
+            {
+                RemapBookmarkNode(node, pageMap);
+            }
+        }
+
+        // ==============================
+        // しおりページ補正（再帰処理）
+        // ==============================
+        private void RemapBookmarkNode(TreeNode node, Dictionary<int, int> pageMap)
+        {
+            if (node.Tag is BookmarkInfo info)
+            {
+                // 対応するページが存在する場合
+                if (pageMap.TryGetValue(info.Page, out int newPage))
+                {
+                    info.Page = newPage;
+                }
+                else
+                {
+                    // 新PDFに存在しないページ
+                    // 後でしおり整理処理で削除・子ノード昇格
+                    info.Page = -1;
+                }
+            }
+
+            // 子ノードも再帰的に処理
+            foreach (TreeNode child in node.Nodes)
+            {
+                RemapBookmarkNode(child, pageMap);
+            }
+        }
+
+
+
+
+
         // ==============================
         // ページを指定して削除
         // ==============================
@@ -4428,6 +4526,8 @@ namespace MyPDF
             ShioriMenu.Enabled = false;
             PageEditMenu.Enabled = false;
             ViewSelect.Enabled = false;
+            // サムネイルサイズ選択を非選択に
+            thumbnailSizeSet.Enabled = false;
 
             // 状態リセット
             originalPath = "";
@@ -4435,6 +4535,10 @@ namespace MyPDF
             currentPassword = null;
             currentSettings = null;
             currentSecurity = null;
+
+            // しおりタブ、サムネイルタブをfalseに
+            tabControl1.Enabled = false;
+
 
             // UI
             treeView1.Nodes.Clear();
@@ -5113,6 +5217,384 @@ namespace MyPDF
             }
         }
 
+
+        // ============================================================
+        // PDF挿入・置換共通処理（新規）
+        // targetCount = 0 の場合は挿入
+        // targetCount > 0 の場合は置換
+        // ============================================================
+        private async Task InsertOrReplacePdfAsync(string sourcePdfPath, string? sourcePassword, int sourceStartPage, int sourceCount, int targetStartPage, int targetCount)
+        {
+            string tempPath = workingPath + ".tmp";
+
+            bool isReplace = targetCount > 0;
+
+            string operationName = isReplace ? "置換" : "挿入";
+
+            // =====================================
+            // ① 引数の基本チェック
+            // =====================================
+
+            if (!File.Exists(sourcePdfPath))
+            {
+                MessageBox.Show("挿入元PDFが見つかりません。");
+                return;
+            }
+
+            if (sourceStartPage < 1 || sourceCount < 1 ||
+                targetStartPage < 1 || targetCount < 0)
+            {
+                MessageBox.Show("ページ指定が正しくありません。");
+                return;
+            }
+
+            if (currentSettings == null)
+                return;
+
+            int mainPageCount = currentSettings.TotalPage;
+
+            if (targetStartPage > mainPageCount + 1)
+            {
+                MessageBox.Show("挿入・置換位置が正しくありません。");
+                return;
+            }
+
+            if (isReplace &&
+                targetStartPage + targetCount - 1 > mainPageCount)
+            {
+                MessageBox.Show("置換対象のページ範囲が正しくありません。");
+                return;
+            }
+
+            if (!isReplace && targetStartPage != mainPageCount + 1 &&
+                targetStartPage > mainPageCount)
+            {
+                MessageBox.Show("挿入位置が正しくありません。");
+                return;
+            }
+
+            // =====================================
+            // ② PDF読み込み設定
+            // =====================================
+
+            ReaderProperties mainProps = string.IsNullOrEmpty(currentPassword)
+                ? new ReaderProperties()
+                : new ReaderProperties().SetPassword(
+                    Encoding.UTF8.GetBytes(currentPassword));
+
+            ReaderProperties sourceProps = string.IsNullOrEmpty(sourcePassword)
+                ? new ReaderProperties()
+                : new ReaderProperties().SetPassword(
+                    Encoding.UTF8.GetBytes(sourcePassword));
+
+            // =====================================
+            // ③ ページ対応表
+            // =====================================
+
+            // 元PDF → 新PDF
+            Dictionary<int, int> mainPageMap = new Dictionary<int, int>();
+
+            // 挿入元PDF → 新PDF
+            Dictionary<int, int> insertPageMap = new Dictionary<int, int>();
+
+            bool viewerClosed = false;
+
+            int firstInsertedPage = targetStartPage;
+
+            try
+            {
+                // =====================================
+                // ④ Viewer解放
+                // =====================================
+
+                pdfThumbnailViewer1.LoadDocument(null);
+
+                pdfCustomViewer1.CloseDocument();
+
+                viewerClosed = true;
+
+                // 古い一時ファイルを削除
+                if (File.Exists(tempPath))
+                    File.Delete(tempPath);
+
+                StatusLabel.Text = $"ページ{operationName}中...";
+
+                ProgressBar.Visible = true;
+                ProgressBar.Minimum = 0;
+                ProgressBar.Value = 0;
+                ProgressBar.Style = ProgressBarStyle.Continuous;
+
+                this.Enabled = false;
+
+                // =====================================
+                // ⑤ 新しいPDFを再構築
+                // =====================================
+
+                await Task.Run(() =>
+                {
+                    using (var mainReader = new PdfReader(workingPath, mainProps))
+
+                    using (var sourceReader = new PdfReader(sourcePdfPath, sourceProps))
+
+                    using (var writer = new PdfWriter(tempPath))
+
+                    using (var mainPdf = new ITextDoc(mainReader))
+
+                    using (var sourcePdf = new ITextDoc(sourceReader))
+
+                    using (var outputPdf = new ITextDoc(writer))
+                    {
+                        int originalPageCount = mainPdf.GetNumberOfPages();
+
+                        int sourcePageCount = sourcePdf.GetNumberOfPages();
+
+                        // 挿入元の範囲チェック
+                        if (sourceStartPage + sourceCount - 1 > sourcePageCount)
+                        {
+                            throw new Exception("挿入元ページの範囲が正しくありません。");
+                        }
+
+                        // コピー後の総ページ数
+                        int totalOutputPages = originalPageCount - targetCount + sourceCount;
+
+                        this.Invoke(() =>
+                        {
+                            ProgressBar.Maximum = totalOutputPages;
+                        });
+
+                        int outputPageNumber = 0;
+                        int progress = 0;
+
+                        // ---------------------------------
+                        // コピー共通処理
+                        // ---------------------------------
+
+                        void UpdateProgress()
+                        {
+                            progress++;
+
+                            this.Invoke(() =>
+                            {
+                                ProgressBar.Value = progress;
+
+                                StatusLabel.Text =
+                                    $"ページ{operationName}中... " +
+                                    $"{progress}/{ProgressBar.Maximum}";
+                            });
+                        }
+
+                        // ---------------------------------
+                        // ① 元PDFの前半ページをコピー
+                        // ---------------------------------
+
+                        for (int p = 1; p < targetStartPage; p++)
+                        {
+                            mainPdf.CopyPagesTo(p, p, outputPdf);
+
+                            outputPageNumber++;
+
+                            mainPageMap[p] = outputPageNumber;
+
+                            UpdateProgress();
+                        }
+
+                        // ---------------------------------
+                        // ② 挿入元PDFのページをコピー
+                        // ---------------------------------
+
+                        for (int p = sourceStartPage;
+                             p < sourceStartPage + sourceCount;
+                             p++)
+                        {
+                            sourcePdf.CopyPagesTo(p, p, outputPdf);
+
+                            outputPageNumber++;
+
+                            insertPageMap[p] = outputPageNumber;
+
+                            UpdateProgress();
+                        }
+
+                        // ---------------------------------
+                        // ③ 元PDFの後半ページをコピー
+                        // ---------------------------------
+
+                        // 挿入なら targetStartPage から
+                        // 置換なら置換対象の次のページから
+                        int remainingStartPage = targetStartPage + targetCount;
+
+                        for (int p = remainingStartPage;
+                             p <= originalPageCount;
+                             p++)
+                        {
+                            mainPdf.CopyPagesTo(p, p, outputPdf);
+
+                            outputPageNumber++;
+
+                            mainPageMap[p] = outputPageNumber;
+
+                            UpdateProgress();
+                        }
+
+                        // ---------------------------------
+                        // ④ ページ数確認
+                        // ---------------------------------
+
+                        if (outputPdf.GetNumberOfPages() != totalOutputPages)
+                        {
+                            throw new Exception("新しいPDFのページ数が一致しません。");
+                        }
+                    }
+                });
+
+                // =====================================
+                // ⑥ 元PDFと一時PDFを差し替え
+                // =====================================
+
+                // 同じフォルダー内の一時ファイルなので
+                // File.Replaceで元ファイルを安全に置き換える
+                File.Replace(tempPath, workingPath, null);
+
+                // ============================================================
+                // ブックマーク処理
+                // ============================================================
+
+                // ① 元PDFのブックマークを新しいページ番号に変換
+                RemapBookmarksByPageMap(mainPageMap);
+
+                // ② 置換によって削除されたページのブックマークを整理
+                //    Page = -1 のノードを削除し、子ノードがあれば繰り上げる
+                CleanupInsertedBookmarks(treeView1.Nodes, mainPageMap);
+
+                // ③ Form15のPDFからブックマークを読み込む
+                ReaderProperties bookmarkSourceProps = new ReaderProperties();
+
+                if (!string.IsNullOrEmpty(sourcePassword))
+                {
+                    bookmarkSourceProps.SetPassword(
+                        Encoding.UTF8.GetBytes(sourcePassword));
+                }
+
+                using (var bookmarkReader =
+                       new PdfReader(sourcePdfPath, bookmarkSourceProps))
+                using (var bookmarkPdf =
+                       new ITextDoc(bookmarkReader))
+                {
+                    // 挿入・置換したページのブックマークを追加
+                    ImportBookmarksFromPdf(
+                        bookmarkPdf,
+                        insertPageMap,
+                        treeView1,
+                        targetCount > 0);
+                }
+
+                // =====================================
+                // ⑦ PDF再読み込み
+                // =====================================
+
+                var doc = string.IsNullOrEmpty(currentPassword)
+                    ? PdfiumDoc.Load(workingPath)
+                    : PdfiumDoc.Load(workingPath, currentPassword);
+
+                pdfCustomViewer1.LoadDocument(doc);
+
+                currentSettings = PdfSettingsLoader.LoadPdfSettings(
+                    workingPath,
+                    originalPath,
+                    currentPassword);
+
+                UpdateStatus(
+                    originalPath,
+                    currentSettings.TotalPage);
+
+                UpdateContextMenuState();
+
+                pdfThumbnailViewer1.LoadDocument(doc);
+
+                pdfCustomViewer1.ScrollToPage(firstInsertedPage - 1);
+
+                pdfThumbnailViewer1.SetSelection(firstInsertedPage - 1);
+
+                // =====================================
+                // ⑧ 未保存フラグ
+                // =====================================
+
+                isDirty = true;
+
+                System.Diagnostics.Debug.WriteLine(
+                    $"PDF{operationName}完了");
+
+                System.Diagnostics.Debug.WriteLine(
+                    $"元PDFページ数：{mainPageCount}");
+
+                System.Diagnostics.Debug.WriteLine(
+                    $"挿入元ページ数：{sourceCount}");
+
+                System.Diagnostics.Debug.WriteLine(
+                    $"新PDFページ数：{currentSettings.TotalPage}");
+            }
+            catch (Exception ex)
+            {
+#if DEBUG
+                Extxt.Text = ex.ToString();
+
+                MessageBox.Show(
+                    $"{operationName}エラー:\n{ex}",
+                    $"{operationName}失敗");
+#else
+                MessageBox.Show(
+                    $"ページ{operationName}中にエラーが発生しました。",
+                    $"{operationName}失敗",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+
+                System.Diagnostics.Debug.WriteLine(ex.ToString());
+#endif
+
+                // Viewerを閉じた後に失敗した場合は元PDFを再表示
+                if (viewerClosed && File.Exists(workingPath))
+                {
+                    try
+                    {
+                        var restoreDoc = string.IsNullOrEmpty(currentPassword)
+                            ? PdfiumDoc.Load(workingPath)
+                            : PdfiumDoc.Load(workingPath, currentPassword);
+
+                        pdfCustomViewer1.LoadDocument(restoreDoc);
+
+                        pdfThumbnailViewer1.LoadDocument(restoreDoc);
+                    }
+                    catch (Exception restoreEx)
+                    {
+                        System.Diagnostics.Debug.WriteLine(
+                            "PDF再表示エラー：" + restoreEx);
+                    }
+                }
+
+                // 一時ファイルを削除
+                try
+                {
+                    if (File.Exists(tempPath))
+                        File.Delete(tempPath);
+                }
+                catch
+                {
+                }
+            }
+            finally
+            {
+                StatusLabel.Text = toolHintTxt;
+
+                ProgressBar.Value = 0;
+                ProgressBar.Visible = false;
+
+                this.Enabled = true;
+            }
+        }
+
+
+
+
         // ==============================
         // しおりページ補正（挿入用）1
         // ==============================
@@ -5148,6 +5630,111 @@ namespace MyPDF
         // ==============================
         // しおりをTreeViewへ追加(挿入、置換用)1
         // ==============================
+        private void ImportBookmarksFromPdf(ITextDoc insertPdf, Dictionary<int, int> pageMap, TreeView treeView, bool isReplace)
+        {
+            var outlines = insertPdf.GetOutlines(false);
+
+            if (outlines == null || pageMap == null || pageMap.Count == 0)
+                return;
+
+            // 挿入開始ページ
+            int firstInsertPage = pageMap.Values.Min();
+
+            // 「挿入直前ページ」のしおりを探す
+            TreeNode? baseNode =
+                FindBookmarkByPage(treeView.Nodes, firstInsertPage - 1);
+
+            // 追加先
+            TreeNodeCollection targetNodes;
+
+            // 挿入Index
+            int insertIndex;
+
+            // 挿入先決定
+            if (baseNode != null)
+            {
+                // 子がある場合
+                if (baseNode.Nodes.Count > 0)
+                {
+                    // 子階層へ入れる
+                    targetNodes = baseNode.Nodes;
+
+                    // 先頭へ
+                    insertIndex = 0;
+                }
+                else
+                {
+                    // 子なし → 同階層の次へ
+                    if (baseNode.Parent != null)
+                    {
+                        targetNodes = baseNode.Parent.Nodes;
+                    }
+                    else
+                    {
+                        targetNodes = treeView.Nodes;
+                    }
+
+                    insertIndex = targetNodes.IndexOf(baseNode) + 1;
+                }
+            }
+            else
+            {
+                // fallback
+                targetNodes = treeView.Nodes;
+
+                insertIndex = FindInsertIndex(
+                    treeView.Nodes,
+                    firstInsertPage);
+            }
+
+            // ==================================================
+            // 挿入元のしおりを一時TreeViewに作成
+            // ==================================================
+
+            using (TreeView tempTreeView = new TreeView())
+            {
+                foreach (var root in outlines.GetAllChildren())
+                {
+                    var node = CreateNodeFromOutline(
+                        insertPdf,
+                        root,
+                        pageMap,
+                        isReplace);
+
+                    if (node != null)
+                    {
+                        tempTreeView.Nodes.Add(node);
+                    }
+                }
+
+                // ==================================================
+                // 挿入元のしおりだけを整理
+                // pageMapに存在しないページのしおりを除去
+                // 子しおりがあれば繰り上げる
+                // ==================================================
+
+                CleanupInsertedBookmarks(
+                    tempTreeView.Nodes,
+                    pageMap);
+
+                // ==================================================
+                // 整理済みのしおりを本来のTreeViewへ追加
+                // ==================================================
+
+                while (tempTreeView.Nodes.Count > 0)
+                {
+                    TreeNode node = tempTreeView.Nodes[0];
+
+                    tempTreeView.Nodes.RemoveAt(0);
+
+                    targetNodes.Insert(insertIndex, node);
+
+                    insertIndex++;
+                }
+            }
+        }
+
+        /*
         private void ImportBookmarksFromPdf(ITextDoc insertPdf, Dictionary<int, int> pageMap, TreeView treeView, bool isReplace)
         {
 
@@ -5218,6 +5805,7 @@ namespace MyPDF
             }
 
         }
+        */
 
         // ==============================
         // 指定ページのしおり取得
@@ -7490,5 +8078,347 @@ namespace MyPDF
             }
         }
 
+        // ============================================================
+        // サムネイルサイズが変更されたら
+        // ============================================================
+        private void thumbnailSizeSet_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            pdfThumbnailViewer1.ThumbnailSize = int.Parse(thumbnailSizeSet.Text);
+        }
+
+        // ============================================================
+        // 挿入・置換をクリックしたとき(Form15を呼ぶ)
+        // ============================================================
+        private void PageInsertReplacement_Click(object sender, EventArgs e)
+        {
+            // PDFが開かれていないなら処理しない
+            if (pdfCustomViewer1.Document == null)
+                return;
+
+            // PDF設定情報が存在するか確認
+            if (currentSettings == null)
+            {
+                MessageBox.Show(
+                    "PDFが開かれていません。",
+                    "確認",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+                return;
+            }
+
+            // Form15が存在しない場合は新しく起動
+            if (_form15 == null || _form15.IsDisposed)
+            {
+                _form15 = new Form15();
+
+                // Form15が閉じられたら参照をクリア
+                _form15.FormClosed += (s, args) =>
+                {
+                    _form15 = null;
+                };
+
+                // モードレス表示
+                _form15.Show(this);
+            }
+            else
+            {
+                // 最小化されていたら元に戻す
+                if (_form15.WindowState == FormWindowState.Minimized)
+                {
+                    _form15.WindowState = FormWindowState.Normal;
+                }
+
+                // 既存のForm15を前面に表示
+                _form15.Activate();
+            }
+        }
+
+        // ==============================
+        // Form15からページがドロップされたとき、ドラッグ元・ドロップ先を確認し、ページの挿入または置換を実行する
+        // ==============================
+        private async void PdfThumbnailViewer1_ExternalPagesDropped(object? sender, PdfPagesDroppedEventArgs e)
+        {
+            // ① ドラッグ元ページの確認
+            // Form15で選択され、ドラッグされたページ番号を取得
+            List<int> sourcePages = e.DragData.PageIndices;
+
+            // ドラッグ元のページが連続しているか確認
+            // sourceStart：開始ページ番号（0始まり）
+            // sourceCount：選択ページ数
+            if (!TryGetContiguousRange(sourcePages, out int sourceStart, out int sourceCount))
+            {
+                // ページが連続していない場合は警告して終了
+                MessageBox.Show(
+                    "ドラッグ元のページが連続していません。",
+                    "確認",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+
+                return;
+            }
+
+            // ② Form15のPDF情報を取得
+            // Form15が存在しない、または閉じられている場合は終了
+            if (_form15 == null || _form15.IsDisposed)
+            {
+                MessageBox.Show(
+                    "挿入元PDFが開かれていません。",
+                    "確認",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+
+                return;
+            }
+
+            // Form15で開いているPDFのファイルパスとパスワードを取得
+            string? sourcePdfPath = _form15.SourcePdfPath;
+            string? sourcePassword = _form15.SourcePassword;
+
+            // PDFのパスが空、またはファイルが存在しない場合は終了
+            if (string.IsNullOrWhiteSpace(sourcePdfPath) || !System.IO.File.Exists(sourcePdfPath))
+            {
+                MessageBox.Show(
+                    "挿入元PDFのファイルを確認できません。",
+                    "確認",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+
+                return;
+            }
+
+            // PDFファイルのフルパスからファイル名だけを取得 PDFファイル名（拡張子あり）
+            string sourceFileName = System.IO.Path.GetFileName(sourcePdfPath);
+
+            // ③ ドラッグ元ページ範囲の文字列
+            // 1ページなら「6ページ目」、複数なら「2～5ページ目」
+            // sourceStartは0始まりのため、+1して実際のページ番号にする
+            string sourceRangeText = sourceCount == 1
+                ? $"{sourceStart + 1}ページ目"
+                : $"{sourceStart + 1}～{sourceStart + sourceCount}ページ目";
+
+            // 確認ダイアログに表示するメッセージ
+            string message = "";
+
+            // ④ 挿入の場合
+            // IsReplaceがfalseの場合はページ挿入処理へ進む
+            if (!e.IsReplace)
+            {
+                // ドロップ先の前か後ろかによって挿入位置を決定
+                // Before=true：ドロップ先の前
+                // Before=false：ドロップ先の後ろ
+                int insertIndex = e.Before
+                    ? e.TargetIndex
+                    : e.TargetIndex + 1;
+
+                // 挿入位置を表示するための文字列
+                string insertPositionText;
+
+                // 挿入位置が総ページ数以上なら末尾への挿入
+                if (insertIndex >= pdfThumbnailViewer1.PageCount)
+                {
+                    insertPositionText = $"現在のPDFの末尾（最終ページの後）";
+                }
+                else
+                {
+                    // 通常の挿入位置を文字列化
+                    // 0始まりから1始まりへ変換
+                    insertPositionText = $"現在のPDFの{insertIndex + 1}ページ目の前";
+                }
+
+                // 挿入確認ダイアログのメッセージを作成
+                message =
+                    $"{insertPositionText}に、\r\n" +
+                    $"{sourceFileName} の{sourceRangeText}を挿入します。\r\n\r\n" +
+                    "よろしいですか？";
+
+                // ⑤ 挿入実行前の確認ダイアログを表示
+                // 初期選択は「いいえ」にして誤操作を防止
+                DialogResult result = MessageBox.Show(
+                    this,
+                    message,
+                    "ページ挿入の確認",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Question,
+                    MessageBoxDefaultButton.Button2);
+
+                // 「はい」以外なら挿入せず終了
+                if (result != DialogResult.Yes)
+                    return;
+
+                System.Diagnostics.Debug.WriteLine("挿入が承認されました。");
+
+                System.Diagnostics.Debug.WriteLine($"挿入元PDF：{sourcePdfPath}");
+
+                System.Diagnostics.Debug.WriteLine($"パスワード：{(string.IsNullOrEmpty(sourcePassword) ? "なし" : "あり")}");
+
+                System.Diagnostics.Debug.WriteLine($"挿入元ページ：{sourceRangeText}");
+
+                System.Diagnostics.Debug.WriteLine($"挿入位置：{insertPositionText}");
+
+                //Yes 挿入処理
+                // 共通処理を呼び出してページ挿入を実行
+                // 最後の引数を0にすることで挿入処理として実行
+                // ページ番号は1始まりで渡す
+                await InsertOrReplacePdfAsync(
+                    sourcePdfPath,
+                    sourcePassword,
+                    sourceStart + 1,
+                    sourceCount,
+                    insertIndex + 1,
+                    0);
+
+                // 挿入処理が終了したら置換へ進まず終了
+                return;
+            }
+
+            // ⑥ 置換対象ページの決定
+            // Form1で現在選択されているページ番号を取得
+            List<int> targetPages = pdfThumbnailViewer1.SelectedIndices;
+
+            // ドロップ先が選択範囲に含まれていない場合は
+            // ドロップ先の1ページだけを置換対象とする
+            if (!targetPages.Contains(e.TargetIndex))
+            {
+                targetPages = new List<int> { e.TargetIndex };
+            }
+
+            // 置換対象のページが連続しているか確認
+            // targetStart：置換開始ページ（0始まり）
+            // targetCount：置換対象ページ数
+            if (!TryGetContiguousRange(targetPages, out int targetStart, out int targetCount))
+            {
+                // 置換対象が連続していない場合は警告して終了
+                MessageBox.Show(
+                    "置換対象のページが連続していません。",
+                    "確認",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+
+                return;
+            }
+
+            // ⑦ 置換後のページ数を計算
+            // 挿入元ページ数 - 置換対象ページ数
+            int pageDifference = sourceCount - targetCount;
+
+            // ページ数の増減を表示するための文字列
+            string pageDifferenceText;
+
+            if (pageDifference > 0)
+            {
+                // 挿入元のページ数が多い場合
+                pageDifferenceText = $"置換後、ページ数は{pageDifference}ページ増えます。";
+            }
+            else if (pageDifference < 0)
+            {
+                // 置換対象のページ数が多い場合
+                // Math.Absでマイナスを取り除いて表示
+                pageDifferenceText = $"置換後、ページ数は{Math.Abs(pageDifference)}ページ減ります。";
+            }
+            else
+            {
+                // 挿入元と置換対象のページ数が同じ場合
+                pageDifferenceText = "置換後のページ数は変わりません。";
+            }
+
+            // 置換対象ページ範囲を表示用文字列に変換
+            // 1ページなら「3ページ目」、複数なら「3～5ページ目」
+            string targetRangeText = targetCount == 1
+                ? $"{targetStart + 1}ページ目"
+                : $"{targetStart + 1}～{targetStart + targetCount}ページ目";
+
+            // ⑧ 置換確認メッセージ
+            message =
+                $"現在のPDFの{targetRangeText}を、\r\n" +
+                $"{sourceFileName} の{sourceRangeText}で置き換えます。\r\n\r\n" +
+                $"{pageDifferenceText}\r\n\r\n" +
+                "よろしいですか？";
+
+            // ⑨ 置換実行前の確認ダイアログを表示
+            // 初期選択は「いいえ」にして誤操作を防止
+            DialogResult replaceResult = MessageBox.Show(
+                this,
+                message,
+                "ページ置換の確認",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question,
+                MessageBoxDefaultButton.Button2);
+
+            // 「はい」以外なら置換せず終了
+            if (replaceResult != DialogResult.Yes)
+                return;
+
+            System.Diagnostics.Debug.WriteLine("置換が承認されました。");
+
+            System.Diagnostics.Debug.WriteLine($"挿入元PDF：{sourcePdfPath}");
+
+            System.Diagnostics.Debug.WriteLine($"パスワード：{(string.IsNullOrEmpty(sourcePassword) ? "なし" : "あり")}");
+
+            System.Diagnostics.Debug.WriteLine($"置換元ページ：{sourceRangeText}");
+
+            System.Diagnostics.Debug.WriteLine($"置換対象ページ：{targetRangeText}");
+
+            System.Diagnostics.Debug.WriteLine($"ページ数の増減：{pageDifference}");
+
+            // Yes 置換処理
+            // 共通処理を呼び出してページ置換を実行
+            // targetCountに置換対象ページ数を渡す
+            // targetCountが0より大きいため置換処理として実行
+            await InsertOrReplacePdfAsync(
+                sourcePdfPath,
+                sourcePassword,
+                sourceStart + 1,
+                sourceCount,
+                targetStart + 1,
+                targetCount);
+
+        }
+
+        // ==============================
+        // ページ選択範囲が連続しているか確認
+        // indices:選択されたページ番号の一覧（0始まり）、startIndex:選択範囲の開始ページ番号（0始まり）、pageCount:選択されたページ数
+        // bool:連続していればtrue、不連続ならfalse
+        // ==============================
+        private bool TryGetContiguousRange(List<int> indices, out int startIndex, out int pageCount)
+        {
+            // 戻り値の初期化(最初に開始位置を -1、ページ数を 0 に初期化)
+            startIndex = -1;
+            pageCount = 0;
+
+            // 選択ページが存在するか確認
+            // null または空の場合は、判定できないためfalseを返す
+            if (indices == null || indices.Count == 0)
+                return false;
+
+            // ページ番号を整理する
+            //  Distinct()：重複したページ番号を取り除く
+            // OrderBy(x => x)：ページ番号を小さい順に並べ替える
+            List<int> sortedIndices = indices.Distinct().OrderBy(x => x).ToList();
+
+            // 開始ページとページ数を取得
+            // 並べ替えたリストの先頭を開始ページ番号とする
+            // リストの件数から選択ページ数を取得する
+            startIndex = sortedIndices[0];
+            pageCount = sortedIndices.Count;
+
+            // ページ番号が連続しているか確認
+            // 2番目のページから順番に確認
+            // 現在のページ番号が、ひとつ前のページ番号に1を足した値になっているかを確認
+            for (int i = 1; i < sortedIndices.Count; i++)
+            {
+                // ページ番号が連続していない場合
+                if (sortedIndices[i] != sortedIndices[i - 1] + 1)
+                {
+                    // 開始ページ番号とページ数を初期化
+                    startIndex = -1;
+                    pageCount = 0;
+                    // 不連続と判定して終了
+                    return false;
+                }
+            }
+
+            // すべてのページ番号が連続していればtrueを返す
+            return true;
+        }
     }
 }
