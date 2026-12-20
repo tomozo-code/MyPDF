@@ -8449,5 +8449,19 @@ namespace MyPDF
             // すべてのページ番号が連続していればtrueを返す
             return true;
         }
+
+        // ============================================================
+        // ドラッグ中
+        // PDFファイルがドロップ可能か判定
+        // ============================================================
+        private void Form1_DragEnter(object sender, DragEventArgs e)
+        {
+
+        }
+
+        private void Form1_DragDrop(object sender, DragEventArgs e)
+        {
+
+        }
     }
 }

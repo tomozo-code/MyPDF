@@ -130,6 +130,7 @@
             // 
             // Form15
             // 
+            AllowDrop = true;
             AutoScaleDimensions = new SizeF(9F, 21F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(531, 497);
@@ -142,6 +143,8 @@
             Name = "Form15";
             StartPosition = FormStartPosition.CenterParent;
             Text = "ページ挿入・置換";
+            DragDrop += Form15_DragDrop;
+            DragEnter += Form15_DragEnter;
             statusStrip1.ResumeLayout(false);
             statusStrip1.PerformLayout();
             toolStrip1.ResumeLayout(false);

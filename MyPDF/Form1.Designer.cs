@@ -336,7 +336,7 @@
             PageInsertReplacement2.Image = (Image)resources.GetObject("PageInsertReplacement2.Image");
             PageInsertReplacement2.ImageScaling = ToolStripItemImageScaling.None;
             PageInsertReplacement2.Name = "PageInsertReplacement2";
-            PageInsertReplacement2.Size = new Size(196, 38);
+            PageInsertReplacement2.Size = new Size(191, 38);
             PageInsertReplacement2.Text = "挿入・置換(&I)...";
             PageInsertReplacement2.ToolTipText = "ファイルからページの挿入または置換を行います";
             PageInsertReplacement2.Click += PageInsertReplacement_Click;
@@ -347,7 +347,7 @@
             // 
             PageInsert2.Enabled = false;
             PageInsert2.Name = "PageInsert2";
-            PageInsert2.Size = new Size(196, 38);
+            PageInsert2.Size = new Size(191, 38);
             PageInsert2.Text = "挿入(&I)...";
             PageInsert2.ToolTipText = "ファイルからページを挿入します";
             PageInsert2.Visible = false;
@@ -356,7 +356,7 @@
             // 
             ReplacementMenu2.Enabled = false;
             ReplacementMenu2.Name = "ReplacementMenu2";
-            ReplacementMenu2.Size = new Size(196, 38);
+            ReplacementMenu2.Size = new Size(191, 38);
             ReplacementMenu2.Text = "置換(&K)...";
             ReplacementMenu2.ToolTipText = "ファイルからページを置換します";
             ReplacementMenu2.Visible = false;
@@ -407,7 +407,7 @@
             RotatePagesSetting2.Image = (Image)resources.GetObject("RotatePagesSetting2.Image");
             RotatePagesSetting2.ImageScaling = ToolStripItemImageScaling.None;
             RotatePagesSetting2.Name = "RotatePagesSetting2";
-            RotatePagesSetting2.Size = new Size(196, 38);
+            RotatePagesSetting2.Size = new Size(191, 38);
             RotatePagesSetting2.Text = "回転(&R)";
             RotatePagesSetting2.ToolTipText = "ページを回転します";
             RotatePagesSetting2.MouseEnter += menuStrip1_MouseEnter;
@@ -472,7 +472,7 @@
             PageDeleteSetting2.Image = (Image)resources.GetObject("PageDeleteSetting2.Image");
             PageDeleteSetting2.ImageScaling = ToolStripItemImageScaling.None;
             PageDeleteSetting2.Name = "PageDeleteSetting2";
-            PageDeleteSetting2.Size = new Size(196, 38);
+            PageDeleteSetting2.Size = new Size(191, 38);
             PageDeleteSetting2.Text = "削除(&D)";
             PageDeleteSetting2.ToolTipText = "ページを削除します";
             PageDeleteSetting2.Click += PageDeleteSetting3_Click;
@@ -511,7 +511,7 @@
             ConvImgSetting2.Image = (Image)resources.GetObject("ConvImgSetting2.Image");
             ConvImgSetting2.ImageScaling = ToolStripItemImageScaling.None;
             ConvImgSetting2.Name = "ConvImgSetting2";
-            ConvImgSetting2.Size = new Size(196, 38);
+            ConvImgSetting2.Size = new Size(191, 38);
             ConvImgSetting2.Text = "画像変換(&G)...";
             ConvImgSetting2.ToolTipText = "ページを指定して画像ファイル(jpg/png/bmp/tif)に変換します";
             ConvImgSetting2.Click += ConvImgSetting_Click;
@@ -523,7 +523,7 @@
             contextMenuStrip1.Font = new Font("Yu Gothic UI", 12F, FontStyle.Regular, GraphicsUnit.Point, 128);
             contextMenuStrip1.Items.AddRange(new ToolStripItem[] { AddShioriToolStripMenuItem, DelShioriToolStripMenuItem, toolStripMenuItem1, AllDelToolStripMenuItem, toolStripMenuItem8, SetShioriToolStripMenuItem, toolStripMenuItem4, AllShioriTenkaiToolStripMenuItem, AllShioriSyukusyouToolStripMenuItem, toolStripMenuItem5, ShioriTenkaiToolStripMenuItem, ShioriSyukusyouToolStripMenuItem, toolStripMenuItem6, ImportShioriToolStripMenuItem, ExportShioriToolStripMenuItem, toolStripMenuItem7, ShioriProToolStripMenuItem });
             contextMenuStrip1.Name = "contextMenuStrip1";
-            contextMenuStrip1.Size = new Size(319, 480);
+            contextMenuStrip1.Size = new Size(319, 458);
             // 
             // AddShioriToolStripMenuItem
             // 
@@ -554,7 +554,7 @@
             // toolStripMenuItem1
             // 
             toolStripMenuItem1.Name = "toolStripMenuItem1";
-            toolStripMenuItem1.Size = new Size(299, 6);
+            toolStripMenuItem1.Size = new Size(315, 6);
             // 
             // AllDelToolStripMenuItem
             // 
@@ -572,7 +572,7 @@
             // toolStripMenuItem8
             // 
             toolStripMenuItem8.Name = "toolStripMenuItem8";
-            toolStripMenuItem8.Size = new Size(299, 6);
+            toolStripMenuItem8.Size = new Size(315, 6);
             // 
             // SetShioriToolStripMenuItem
             // 
@@ -590,7 +590,7 @@
             // toolStripMenuItem4
             // 
             toolStripMenuItem4.Name = "toolStripMenuItem4";
-            toolStripMenuItem4.Size = new Size(299, 6);
+            toolStripMenuItem4.Size = new Size(315, 6);
             // 
             // AllShioriTenkaiToolStripMenuItem
             // 
@@ -621,7 +621,7 @@
             // toolStripMenuItem5
             // 
             toolStripMenuItem5.Name = "toolStripMenuItem5";
-            toolStripMenuItem5.Size = new Size(299, 6);
+            toolStripMenuItem5.Size = new Size(315, 6);
             // 
             // ShioriTenkaiToolStripMenuItem
             // 
@@ -652,7 +652,7 @@
             // toolStripMenuItem6
             // 
             toolStripMenuItem6.Name = "toolStripMenuItem6";
-            toolStripMenuItem6.Size = new Size(299, 6);
+            toolStripMenuItem6.Size = new Size(315, 6);
             // 
             // ImportShioriToolStripMenuItem
             // 
@@ -683,7 +683,7 @@
             // toolStripMenuItem7
             // 
             toolStripMenuItem7.Name = "toolStripMenuItem7";
-            toolStripMenuItem7.Size = new Size(299, 6);
+            toolStripMenuItem7.Size = new Size(315, 6);
             // 
             // ShioriProToolStripMenuItem
             // 
@@ -983,10 +983,10 @@
             tabPage2.BorderStyle = BorderStyle.FixedSingle;
             tabPage2.Controls.Add(pdfThumbnailViewer1);
             tabPage2.Controls.Add(panel5);
-            tabPage2.Location = new Point(4, 28);
+            tabPage2.Location = new Point(4, 30);
             tabPage2.Name = "tabPage2";
             tabPage2.Padding = new Padding(3);
-            tabPage2.Size = new Size(308, 225);
+            tabPage2.Size = new Size(308, 223);
             tabPage2.TabIndex = 1;
             tabPage2.Text = "サムネイル";
             tabPage2.UseVisualStyleBackColor = true;
@@ -1041,7 +1041,7 @@
             // 
             PageInsert3.Enabled = false;
             PageInsert3.Name = "PageInsert3";
-            PageInsert3.Size = new Size(175, 26);
+            PageInsert3.Size = new Size(191, 38);
             PageInsert3.Text = "挿入(&I)...";
             PageInsert3.ToolTipText = "ファイルからページを挿入します";
             PageInsert3.Visible = false;
@@ -1050,7 +1050,7 @@
             // 
             ReplacementMenu3.Enabled = false;
             ReplacementMenu3.Name = "ReplacementMenu3";
-            ReplacementMenu3.Size = new Size(175, 26);
+            ReplacementMenu3.Size = new Size(191, 38);
             ReplacementMenu3.Text = "置換(&K)...";
             ReplacementMenu3.ToolTipText = "選択したページを置換します";
             ReplacementMenu3.Visible = false;
@@ -1062,7 +1062,7 @@
             PageExtractSetting3.Image = (Image)resources.GetObject("PageExtractSetting3.Image");
             PageExtractSetting3.ImageScaling = ToolStripItemImageScaling.None;
             PageExtractSetting3.Name = "PageExtractSetting3";
-            PageExtractSetting3.Size = new Size(196, 38);
+            PageExtractSetting3.Size = new Size(191, 38);
             PageExtractSetting3.Text = "抽出(&X)";
             PageExtractSetting3.ToolTipText = "ページを抽出します";
             PageExtractSetting3.MouseEnter += menuStrip1_MouseEnter;
@@ -1204,7 +1204,7 @@
             ConvImgSetting3.Image = (Image)resources.GetObject("ConvImgSetting3.Image");
             ConvImgSetting3.ImageScaling = ToolStripItemImageScaling.None;
             ConvImgSetting3.Name = "ConvImgSetting3";
-            ConvImgSetting3.Size = new Size(196, 38);
+            ConvImgSetting3.Size = new Size(191, 38);
             ConvImgSetting3.Text = "画像変換(&G)...";
             ConvImgSetting3.ToolTipText = "選択したページを画像ファイル(jpg/png/bmp/tif)に変換します";
             ConvImgSetting3.Click += ConvImgSetting_Click;
@@ -1480,7 +1480,7 @@
             // tempOpen
             // 
             tempOpen.Name = "tempOpen";
-            tempOpen.Size = new Size(229, 26);
+            tempOpen.Size = new Size(245, 38);
             tempOpen.Text = "tempフォルダを開く(&T)...";
             tempOpen.ToolTipText = "作業用ファイル保存場所のフォルダを開きます";
             tempOpen.Click += tempOpen_Click;

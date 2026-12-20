@@ -102,6 +102,9 @@ namespace MyPDF
 
         private bool _dropIsHorizontal = false;
 
+        // ExplorerからPDFファイルがドロップされたときの通知
+        public event Action<string>? PdfFileDropped;
+
         // 現在画面がどれくらい下にスクロールされているか(ピクセル単位の移動量)
         private int _scrollY = 0;
         // 画面の右端に配置する、Windows標準の「垂直スクロールバー」
@@ -1185,6 +1188,132 @@ private bool IsThumbnailImageArea(Point mouseLocation, int index)
 
         // ==============================
         // ドラッグ中（移動中）
+        // ページ移動とPDFファイルのドロップに対応
+        // ==============================
+        private void PdfThumbnailViewer_DragOver(object? sender, DragEventArgs e)
+        {
+            // ドラッグデータの存在確認(なければ戻る)
+            if (e.Data == null)
+            {
+                e.Effect = DragDropEffects.None;
+                return;
+            }
+
+            // ExplorerからPDFファイルがドラッグされている場合
+            if (e.Data.GetDataPresent(DataFormats.FileDrop))
+            {
+                string[] files = (string[])e.Data.GetData(DataFormats.FileDrop)!;
+
+                bool hasPdf = false;
+
+                foreach (string file in files)
+                {
+                    if (string.Equals(
+                        Path.GetExtension(file),
+                        ".pdf",
+                        StringComparison.OrdinalIgnoreCase))
+                    {
+                        hasPdf = true;
+                        break;
+                    }
+                }
+
+                e.Effect = hasPdf
+                    ? DragDropEffects.Copy
+                    : DragDropEffects.None;
+
+                return;
+            }
+
+            // 以下は既存のページ移動処理
+            // 内部ドラッグと外部ドラッグの判定
+            // isInternalDrag：同じビューアー内のページ移動
+            bool isInternalDrag = e.Data.GetDataPresent(typeof(int));
+            // isExternalDrag：Form15など別ビューアーからのページ移動
+            bool isExternalDrag = e.Data.GetDataPresent(typeof(PdfPageDragData));
+
+            // どちらの形式にも該当しない場合は、ドロップを禁止
+            if (!isInternalDrag && !isExternalDrag)
+            {
+                e.Effect = DragDropEffects.None;
+                return;
+            }
+
+            // ドロップ可能であることを通知
+            e.Effect = DragDropEffects.Move;
+
+            // マウス座標をコントロール内の座標に変換
+            Point clientPoint = this.PointToClient(new Point(e.X, e.Y));
+
+            // 自動スクロール
+            // scrollZone：上下端から何ピクセルを自動スクロール領域とするか
+            // つまり、上下100ピクセルの範囲を自動スクロール領域
+            int scrollZone = 100;
+            // scrollSpeed：1回の処理で何ピクセル移動するか
+            int scrollSpeed = 30;
+
+            // 上端に近づいた場合
+            if (clientPoint.Y < scrollZone && _scrollY > 0)
+            {
+                // マウスが上端100ピクセル以内にあり、まだ上方向にスクロールできる場合に実行
+                _scrollY = Math.Max(0, _scrollY - scrollSpeed);
+                _vScrollBar.Value = _scrollY;
+                this.Invalidate();
+            }
+            // 下端に近づいた場合
+            else if (clientPoint.Y > this.Height - scrollZone && _scrollY < _vScrollBar.Maximum - _vScrollBar.LargeChange + 1)
+            {
+                // マウスが下端100ピクセル以内にあり、まだ下方向にスクロールできる場合に実行
+                _scrollY = Math.Min(_vScrollBar.Maximum - _vScrollBar.LargeChange + 1, _scrollY + scrollSpeed);
+
+                _vScrollBar.Value = _scrollY;
+                this.Invalidate();
+            }
+
+
+            // ドロップ位置を判定
+            // targetIndex：対象ページ番号
+            // before：対象ページの前か後ろか
+            // isReplace：置換か挿入か
+            // isHorizontal：表示する線が横線か縦線か
+            // ページ番号は0始まり
+            if (TryGetDropTarget(clientPoint, out int targetIndex, out bool before, out bool isReplace, out bool isHorizontal))
+            {
+                // ドロップ位置が変更されたか確認
+                // どれか1つでも違っていれば、ドロップ位置が変わったと判断
+                bool changed =
+                    _dropTargetIndex != targetIndex ||
+                    _dropIsBefore != before ||
+                    _dropIsReplace != isReplace ||
+                    _dropIsHorizontal != isHorizontal;
+
+                _dropTargetIndex = targetIndex;
+                _dropIsBefore = before;
+                _dropIsReplace = isReplace;
+                _dropIsHorizontal = isHorizontal;
+
+                // 今回の判定結果をフィールドに保存
+                if (changed)
+                    this.Invalidate();
+            }
+            // ドロップ位置が判定できなかった場合
+            else
+            {
+                // 有効なドロップ位置から外れた場合は、以前の判定情報をクリアして挿入線を消す
+                if (_dropTargetIndex != -1)
+                {
+                    _dropTargetIndex = -1;
+                    _dropIsReplace = false;
+                    _dropIsHorizontal = false;
+                    this.Invalidate();
+                }
+            }
+
+        }
+
+        /*
+        // ==============================
+        // ドラッグ中（移動中）
         // ドラッグ中のマウスカーソルの変化と、手を離した（ドロップした）瞬間の並び替え処理
         // ==============================
         private void PdfThumbnailViewer_DragOver(object? sender, DragEventArgs e)
@@ -1276,7 +1405,101 @@ private bool IsThumbnailImageArea(Point mouseLocation, int index)
                 }
             }
         }
+        */
 
+        // ==============================
+        // ドロップ時
+        // PDFファイルとページ移動に対応
+        // ==============================
+        private void PdfThumbnailViewer_DragDrop(object? sender, DragEventArgs e)
+        {
+            // ドラッグデータの確認
+            // ドラッグデータがなければ終了
+            if (e.Data == null)
+                return;
+
+            // ExplorerからPDFファイルがドロップされた場合
+            if (e.Data.GetDataPresent(DataFormats.FileDrop))
+            {
+                string[] files = (string[])e.Data.GetData(DataFormats.FileDrop)!;
+
+                foreach (string file in files)
+                {
+                    if (string.Equals(
+                        Path.GetExtension(file),
+                        ".pdf",
+                        StringComparison.OrdinalIgnoreCase))
+                    {
+                        PdfFileDropped?.Invoke(file);
+                        break;
+                    }
+                }
+
+                // ドロップ表示をリセット
+                _dropTargetIndex = -1;
+                _dropIsReplace = false;
+                _dropIsHorizontal = false;
+
+                Invalidate();
+                return;
+            }
+
+            // PdfPageDragData形式のドラッグ
+            if (e.Data.GetDataPresent(typeof(PdfPageDragData)))
+            {
+                // 実際のドラッグデータを取得
+                // as は、指定した型に変換できる場合は変換し、できなければ null を返す
+                var dragData =
+                    e.Data.GetData(typeof(PdfPageDragData))
+                    as PdfPageDragData;
+
+                // ドラッグデータが正常に取得できた ドロップ位置が正しく判定されている
+                if (dragData != null && _dropTargetIndex != -1)
+                {
+                    // ドラッグ元のビューアーと現在のビューアーが同じかどうかを確認
+                    if (dragData.SourceViewer == this)
+                    {
+                        // 同じビューアー内のページ移動
+                        PageMoved?.Invoke(
+                            this,
+                            (_dropTargetIndex, _dropIsBefore));
+                    }
+                    else
+                    {
+                        // Form15など別ビューアーからのドロップ
+                        ExternalPagesDropped?.Invoke(
+                            this,
+                            new PdfPagesDroppedEventArgs(
+                                dragData,
+                                _dropTargetIndex,
+                                _dropIsBefore,
+                                _dropIsReplace));
+                    }
+                }
+            }
+            // 従来のint形式のドラッグにも対応
+            else if (e.Data.GetDataPresent(typeof(int)))
+            {
+                if (_dropTargetIndex != -1)
+                {
+                    // 従来形式では、同一ビューアー内のページ移動イベントを発生させる
+                    PageMoved?.Invoke(
+                        this,
+                        (_dropTargetIndex, _dropIsBefore));
+                }
+            }
+
+            // ドロップ終了
+            _dropTargetIndex = -1;
+            _dropIsReplace = false;
+            _dropIsHorizontal = false;
+
+            this.Invalidate();
+
+        }
+
+
+        /*
         // ==============================
         // ドロップ
         // ドラッグ中のマウスカーソルの変化と、手を離した（ドロップした）瞬間の並び替え処理
@@ -1341,6 +1564,7 @@ private bool IsThumbnailImageArea(Point mouseLocation, int index)
             this.Invalidate();
 
         }
+        */
 
         // ==============================
         // ドロップ位置の線を消す
