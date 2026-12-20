@@ -69,11 +69,12 @@ using System.Reflection.Metadata.Ecma335;
 // Form7:指定ページの回転
 // Form8:指定ページの削除
 // Form9:指定ページの抽出
-// Form10:ファイル挿入
+// Form10:ファイル挿入 ← Form15を実装したため廃止
 // Form11:指定ページの移動
-// Form12:指定ページの置換
+// Form12:指定ページの置換 ← Form15を実装したため廃止
 // Form13:画像PDF変換の設定
 // Form14:PDF画像変換の設定
+// Form15:挿入・置換用(ドラッグ＆ドロップにて実行)
 
 // --- クラス ---
 // BookmarkInfo.cs:しおり用(メタデータ)
@@ -7025,6 +7026,10 @@ namespace MyPDF
 
                             // セキュリティなし
                             canEdit = true;
+
+                            // しおりタブ・サムネイルタブをtureに
+                            tabControl1.Enabled = true;
+
 
                             treeView1.LabelEdit = true;
 

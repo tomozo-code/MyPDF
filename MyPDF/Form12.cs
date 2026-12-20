@@ -11,6 +11,8 @@ using static System.Windows.Forms.VisualStyles.VisualStyleElement.TextBox;
 
 // ==============================
 // 指定ページの置換フォーム
+// ドラッグ＆ドロップにて挿入・置換を行う(Form15にて挿入・置換を行う)仕様に変更したため
+// Form12は不要となったが残しておく
 // ==============================
 
 namespace MyPDF
