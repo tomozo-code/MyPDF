@@ -1241,7 +1241,11 @@
             thumbnailSizeSet.Name = "thumbnailSizeSet";
             thumbnailSizeSet.Size = new Size(84, 29);
             thumbnailSizeSet.TabIndex = 1;
+            thumbnailSizeSet.Tag = "サムネイルサイズを変更します(64px～512px)";
+            treeToolTip.SetToolTip(thumbnailSizeSet, "サムネイルサイズを変更します(64px～512px)");
             thumbnailSizeSet.SelectedIndexChanged += thumbnailSizeSet_SelectedIndexChanged;
+            thumbnailSizeSet.MouseEnter += menuStrip1_MouseEnter;
+            thumbnailSizeSet.MouseLeave += menuStrip1_MouseLeave;
             // 
             // label3
             // 
