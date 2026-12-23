@@ -69,32 +69,32 @@ PDFの閲覧・サムネイル表示・しおり編集・ページ編集・プ�
 
 ## 🖼 スクリーンショット
 ### 👀 しおりとPDF
-<img width="986" height="693" alt="image001" src="https://github.com/user-attachments/assets/e9d7568c-0ec4-4e21-95cf-15d875b1fc89" />
+<img width="986" height="693" alt="image001" src="https://github.com/user-attachments/assets/63b14914-b126-4d59-8b7d-06324d15f676" />
 
 ---
 
 ### 🔖 しおり編集コンテキストメニュー
-<img width="986" height="693" alt="image002" src="https://github.com/user-attachments/assets/aca0f18f-813a-40e3-8be8-4a8f3f820543" />
+<img width="986" height="693" alt="image002" src="https://github.com/user-attachments/assets/640400b0-29a8-4dfa-89f1-69f02ac774d4" />
 
 ---
 
 ### 🎞️ サムネイル編集コンテキストメニュー
-<img width="986" height="693" alt="image003" src="https://github.com/user-attachments/assets/b1a0575f-7d86-474c-b24a-47cbe43f76c8" />
+<img width="986" height="693" alt="image003" src="https://github.com/user-attachments/assets/6b52d189-6d31-496f-9c4d-280310810d6c" />
 
 ---
 
 ### 📁 ファイルメニュー
-<img width="986" height="693" alt="image004" src="https://github.com/user-attachments/assets/42c9861b-729f-4e9b-a4bc-24690553312d" />
+<img width="986" height="693" alt="image004" src="https://github.com/user-attachments/assets/a684c79a-e414-4829-9362-72cabe09d036" />
 
 ---
 
 ### 🛠 PDFプロパティ
-<img width="636" height="593" alt="image005" src="https://github.com/user-attachments/assets/efc95fe1-1b7f-4f29-8841-6d008bd9e29f" />
+<img width="636" height="593" alt="image005" src="https://github.com/user-attachments/assets/316a121d-f9d3-43ca-b6ff-ccc3ce85f306" />
 
 ---
 
 ### 🔐 セキュリティ設定
-<img width="536" height="593" alt="image006" src="https://github.com/user-attachments/assets/7ecdc2b0-1125-480a-b3df-39247af8a0c6" />
+<img width="536" height="593" alt="image006" src="https://github.com/user-attachments/assets/339e2a00-c3f4-489c-afb4-f47d505de3fa" />
 
 ---
 
@@ -205,11 +205,12 @@ https://www.nuget.org/packages/PdfiumViewer.Core/
 PDFiumホームページ：
 https://pdfium.googlesource.com/pdfium/
 
-### しおりアイコン
-しおりアイコンは、 ICOOON MONO にて配布されているアイコンを使用しています。
+### アイコン
+しおりアイコン及びメニューアイコンは、 Material Symbols & Icons - Google Fonts にて公開されているアイコンを使用しています。
 
-ICOOON MONOホームページ：
-https://icooon-mono.com/
+Material Symbols & Icons - Google Fonts：https://fonts.google.com/icons
+
+(Apache License 2.0)
 
 ---
 
