@@ -10,9 +10,9 @@ using System.Windows.Forms;
 using static System.Windows.Forms.VisualStyles.VisualStyleElement;
 
 
-// ==============================
+// ============================================================
 // バージョン情報フォーム
-// ==============================
+// ============================================================
 
 namespace MyPDF
 {
@@ -24,7 +24,7 @@ namespace MyPDF
             // レイアウト
             //this.AutoSize = true;
             //this.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            this.Width = 555;
+            this.Width = 610;
             this.Height = 500;
             this.MinimumSize = new Size(300, 300);
 
@@ -51,10 +51,11 @@ namespace MyPDF
                 "　Copyright (c) PdfiumViewer.Core authors" + Environment.NewLine +
                 "・PDFium (BSD 3-Clause License)" + Environment.NewLine +
                 "　Copyright (c) The Chromium Authors" + Environment.NewLine +
-                "著作権表示およびライセンス条件に従って使用しています" + Environment.NewLine +
-                "詳細は同梱のライセンスファイルをご参照ください" + Environment.NewLine +
-                "・しおりアイコン" + Environment.NewLine +
-                "　ICOOON MONO(https://icooon-mono.com/)";
+                "　著作権表示およびライセンス条件に従って使用しています" + Environment.NewLine +
+                "　詳細は同梱のライセンスファイルをご参照ください" + Environment.NewLine +
+                "・本ソフトウェアのしおりアイコン及びメニューアイコンは以下サイトの画像を使用しています：" + Environment.NewLine +
+                "　https://fonts.google.com/icons" + Environment.NewLine +
+                "　(Apache License 2.0)";
 
             linkLabel1.Tag = "既定のブラウザで " + linkLabel1.Text + " を開きます";
 
